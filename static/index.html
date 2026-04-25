@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreeCrawl</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0d;
+    --surface: #181818;
+    --border: #2a2a2a;
+    --accent: #4f8ef7;
+    --accent-dim: #1e3a6e;
+    --text: #e8e8e8;
+    --text-dim: #888;
+    --success: #3ecf8e;
+    --error: #f04;
+    --warn: #f0a500;
+    --radius: 8px;
+    --font: 'Inter', system-ui, sans-serif;
+    --mono: 'Fira Code', 'Cascadia Code', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px; }
+  header span { color: var(--accent); }
+  header .badge {
+    font-size: 0.65rem;
+    background: var(--accent-dim);
+    color: var(--accent);
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+  header a {
+    margin-left: auto;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-decoration: none;
+  }
+  header a:hover { color: var(--text); }
+
+  /* ── Main layout ── */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 24px;
+    gap: 20px;
+  }
+
+  /* ── URL bar ── */
+  .url-bar {
+    display: flex;
+    gap: 10px;
+  }
+  .url-bar input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 1rem;
+    padding: 12px 16px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .url-bar input:focus { border-color: var(--accent); }
+  .url-bar input::placeholder { color: var(--text-dim); }
+
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    padding: 12px 22px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    white-space: nowrap;
+  }
+  button:hover { opacity: 0.85; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.secondary {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  button.secondary:hover { border-color: var(--accent); color: var(--text); }
+  button.danger { background: var(--error); }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 10px 18px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+    user-select: none;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-color: var(--accent); }
+
+  /* ── Options row ── */
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  label.toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    cursor: pointer;
+    user-select: none;
+  }
+  label.toggle input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+  label.toggle:hover { color: var(--text); }
+  .options select, .options input[type=number], .options input[type=text] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 0.82rem;
+    padding: 6px 10px;
+    outline: none;
+  }
+  .options select:focus, .options input:focus { border-color: var(--accent); }
+  .options .sep { width: 1px; height: 20px; background: var(--border); }
+
+  /* ── Schema builder (extract) ── */
+  .schema-builder { display: flex; flex-direction: column; gap: 8px; }
+  .schema-row { display: flex; gap: 8px; align-items: center; }
+  .schema-row input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 0.82rem;
+    padding: 7px 10px;
+    outline: none;
+  }
+  .schema-row input:focus { border-color: var(--accent); }
+  .schema-row button { padding: 7px 12px; font-size: 0.8rem; }
+  .prompt-area {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 0.85rem;
+    padding: 10px 12px;
+    resize: vertical;
+    min-height: 64px;
+    outline: none;
+    font-family: var(--font);
+  }
+  .prompt-area:focus { border-color: var(--accent); }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 320px;
+  }
+  .panel-header {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+  }
+  .panel-header .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-dim);
+    flex-shrink: 0;
+  }
+  .panel-header .status-dot.ok   { background: var(--success); }
+  .panel-header .status-dot.err  { background: var(--error); }
+  .panel-header .status-dot.spin {
+    background: var(--accent);
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .result-tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .result-tab {
+    padding: 8px 14px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.1s;
+  }
+  .result-tab.active { color: var(--accent); border-color: var(--accent); }
+  .result-tab:hover { color: var(--text); }
+
+  .result-content {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+  }
+
+  /* Markdown render */
+  .md-render { line-height: 1.7; }
+  .md-render h1,.md-render h2,.md-render h3 { margin: 1em 0 0.4em; }
+  .md-render p { margin: 0.6em 0; }
+  .md-render a { color: var(--accent); }
+  .md-render code {
+    background: #222;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 0.85em;
+  }
+  .md-render pre { background: #111; padding: 14px; border-radius: 6px; overflow-x: auto; margin: 0.8em 0; }
+  .md-render pre code { background: none; padding: 0; }
+  .md-render ul,.md-render ol { padding-left: 1.4em; }
+  .md-render img { max-width: 100%; border-radius: 4px; }
+  .md-render table { border-collapse: collapse; width: 100%; margin: 0.8em 0; }
+  .md-render th,.md-render td { border: 1px solid var(--border); padding: 6px 12px; }
+  .md-render th { background: #111; }
+
+  /* Raw / JSON view */
+  pre.raw {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: #b0c4de;
+  }
+
+  /* Metadata grid */
+  .meta-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 0.83rem; }
+  .meta-grid .key { color: var(--text-dim); }
+  .meta-grid .val { color: var(--text); word-break: break-all; }
+  .meta-grid .val a { color: var(--accent); text-decoration: none; }
+
+  /* URL list (map) */
+  .url-list { display: flex; flex-direction: column; gap: 6px; }
+  .url-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: #111;
+    border-radius: 6px;
+    font-size: 0.8rem;
+  }
+  .url-item a { color: var(--accent); text-decoration: none; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .url-item a:hover { text-decoration: underline; }
+  .url-item .tag {
+    font-size: 0.7rem;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: var(--border);
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  /* Crawl pages list */
+  .crawl-page {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 0;
+  }
+  .crawl-page:last-child { border-bottom: none; }
+  .crawl-page .cp-url { font-size: 0.8rem; color: var(--accent); margin-bottom: 4px; word-break: break-all; }
+  .crawl-page .cp-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+  .crawl-page .cp-preview { font-size: 0.78rem; color: var(--text-dim); line-height: 1.5; }
+
+  /* Progress bar */
+  .progress-wrap { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; }
+  .progress-bar { height: 100%; background: var(--accent); transition: width 0.4s; border-radius: 4px; }
+
+  /* Placeholder */
+  .placeholder {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    padding: 40px;
+    text-align: center;
+  }
+  .placeholder .icon { font-size: 2.5rem; opacity: 0.4; }
+
+  /* Pill */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+  .pill.green { background: #0d2e1e; color: var(--success); }
+  .pill.blue  { background: var(--accent-dim); color: var(--accent); }
+  .pill.red   { background: #2e0d0d; color: var(--error); }
+  .pill.amber { background: #2e1e0d; color: var(--warn); }
+
+  .spacer { flex: 1; }
+
+  /* JSON highlight */
+  .json { color: #b0c4de; }
+  .json .key { color: #79c0ff; }
+  .json .str { color: #a5d6ff; }
+  .json .num { color: #79c0ff; }
+  .json .bool { color: #ff7b72; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Free<span>Crawl</span></h1>
+  <span class="badge">v0.1</span>
+  <a href="/docs" target="_blank">API docs ↗</a>
+</header>
+
+<main>
+
+  <!-- URL bar -->
+  <div class="url-bar">
+    <input id="urlInput" type="url" placeholder="https://example.com" value="" autofocus>
+    <button id="goBtn" onclick="go()">Go</button>
+  </div>
+
+  <!-- Mode tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('scrape')">Scrape</div>
+    <div class="tab" onclick="switchTab('crawl')">Crawl</div>
+    <div class="tab" onclick="switchTab('map')">Map</div>
+    <div class="tab" onclick="switchTab('extract')">Extract</div>
+  </div>
+
+  <!-- ── SCRAPE OPTIONS ── -->
+  <div id="opts-scrape" class="options">
+    <label class="toggle"><input type="checkbox" id="forceJs"> Force JS (Playwright)</label>
+    <label class="toggle"><input type="checkbox" id="inclHtml"> Include raw HTML</label>
+    <label class="toggle"><input type="checkbox" id="inclLinks"> Include links</label>
+  </div>
+
+  <!-- ── CRAWL OPTIONS ── -->
+  <div id="opts-crawl" class="options" style="display:none">
+    <label class="toggle">Depth <input type="number" id="crawlDepth" value="2" min="1" max="10" style="width:60px"></label>
+    <label class="toggle">Limit <input type="number" id="crawlLimit" value="20" min="1" max="500" style="width:70px"></label>
+    <label class="toggle"><input type="checkbox" id="sameOrigin" checked> Same origin only</label>
+    <label class="toggle">Delay (s) <input type="number" id="crawlDelay" value="0.5" min="0" max="10" step="0.1" style="width:65px"></label>
+    <div class="spacer"></div>
+    <button id="cancelBtn" class="secondary danger" onclick="cancelCrawl()" style="display:none;padding:7px 14px;font-size:0.8rem">Cancel</button>
+  </div>
+
+  <!-- ── MAP OPTIONS ── -->
+  <div id="opts-map" class="options" style="display:none">
+    <label class="toggle">Limit <input type="number" id="mapLimit" value="5000" min="1" max="50000" style="width:80px"></label>
+    <label class="toggle">Filter <input type="text" id="mapSearch" placeholder="keyword" style="width:140px"></label>
+  </div>
+
+  <!-- ── EXTRACT OPTIONS ── -->
+  <div id="opts-extract" class="options" style="display:none; flex-direction:column; align-items:stretch; gap:12px">
+    <div>
+      <div style="font-size:0.8rem;color:var(--text-dim);margin-bottom:8px">Schema fields <span style="opacity:.5">(field name → description)</span></div>
+      <div class="schema-builder" id="schemaRows">
+        <div class="schema-row">
+          <input placeholder="field name" class="skey">
+          <input placeholder="description / type" class="sval">
+          <button class="secondary" onclick="removeSchemaRow(this)" style="padding:7px 10px">✕</button>
+        </div>
+      </div>
+      <button class="secondary" onclick="addSchemaRow()" style="margin-top:8px;padding:6px 14px;font-size:0.8rem">+ Add field</button>
+    </div>
+    <div>
+      <div style="font-size:0.8rem;color:var(--text-dim);margin-bottom:6px">Or free-form prompt</div>
+      <textarea class="prompt-area" id="extractPrompt" placeholder="Extract the product name, price, and availability from this page."></textarea>
+    </div>
+    <div class="options" style="padding:0">
+      <label class="toggle">Model <input type="text" id="extractModel" placeholder="llama3.2" style="width:120px"></label>
+    </div>
+  </div>
+
+  <!-- ── RESULT PANEL ── -->
+  <div class="panel" id="resultPanel">
+    <div class="placeholder" id="placeholder">
+      <div class="icon">🕷</div>
+      <div>Enter a URL and press <strong>Go</strong></div>
+      <div style="font-size:0.78rem; opacity:.6">Scrapes clean markdown · crawls entire sites · discovers URLs · extracts data with Ollama</div>
+    </div>
+    <div id="resultArea" style="display:none; flex:1; display:none; flex-direction:column; overflow:hidden">
+      <div class="panel-header" id="panelHeader">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText"></span>
+        <div class="spacer"></div>
+        <span id="statusBadge"></span>
+      </div>
+      <div class="result-tabs" id="resultTabs"></div>
+      <div class="result-content" id="resultContent"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+let currentTab = 'scrape';
+let crawlJobId = null;
+let pollTimer = null;
+let crawlPages = [];
+
+// ── Tab switching ──────────────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    el.classList.toggle('active', ['scrape','crawl','map','extract'][i] === tab);
+  });
+  ['scrape','crawl','map','extract'].forEach(t => {
+    document.getElementById(`opts-${t}`).style.display = t === tab ? 'flex' : 'none';
+  });
+  resetPanel();
+  if (tab === 'crawl') {
+    document.getElementById('opts-crawl').style.display = 'flex';
+  }
+}
+
+// ── Panel helpers ──────────────────────────────────────────────────────────
+function resetPanel() {
+  stopPoll();
+  crawlJobId = null;
+  crawlPages = [];
+  document.getElementById('placeholder').style.display = 'flex';
+  document.getElementById('resultArea').style.display = 'none';
+  document.getElementById('cancelBtn').style.display = 'none';
+}
+
+function showPanel(statusClass, statusText, badge = '') {
+  document.getElementById('placeholder').style.display = 'none';
+  const ra = document.getElementById('resultArea');
+  ra.style.display = 'flex';
+  ra.style.flexDirection = 'column';
+  const dot = document.getElementById('statusDot');
+  dot.className = 'status-dot ' + statusClass;
+  document.getElementById('statusText').textContent = statusText;
+  document.getElementById('statusBadge').innerHTML = badge;
+}
+
+function setTabs(tabs, activeIdx) {
+  const el = document.getElementById('resultTabs');
+  el.innerHTML = tabs.map((t, i) =>
+    `<div class="result-tab ${i===activeIdx?'active':''}" onclick="switchResultTab(${i})">${t}</div>`
+  ).join('');
+}
+
+let resultViews = [];
+function switchResultTab(idx) {
+  document.querySelectorAll('.result-tab').forEach((el, i) => el.classList.toggle('active', i===idx));
+  document.getElementById('resultContent').innerHTML = resultViews[idx] || '';
+}
+
+// ── Schema builder ─────────────────────────────────────────────────────────
+function addSchemaRow() {
+  const row = document.createElement('div');
+  row.className = 'schema-row';
+  row.innerHTML = `<input placeholder="field name" class="skey"><input placeholder="description / type" class="sval"><button class="secondary" onclick="removeSchemaRow(this)" style="padding:7px 10px">✕</button>`;
+  document.getElementById('schemaRows').appendChild(row);
+}
+function removeSchemaRow(btn) {
+  const rows = document.querySelectorAll('.schema-row');
+  if (rows.length > 1) btn.closest('.schema-row').remove();
+}
+function getSchema() {
+  const schema = {};
+  document.querySelectorAll('.schema-row').forEach(row => {
+    const k = row.querySelector('.skey').value.trim();
+    const v = row.querySelector('.sval').value.trim();
+    if (k) schema[k] = v || k;
+  });
+  return Object.keys(schema).length ? schema : null;
+}
+
+// ── Main go ───────────────────────────────────────────────────────────────
+async function go() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) { document.getElementById('urlInput').focus(); return; }
+
+  const btn = document.getElementById('goBtn');
+  btn.disabled = true;
+  btn.textContent = '…';
+
+  try {
+    if (currentTab === 'scrape')  await doScrape(url);
+    if (currentTab === 'crawl')   await doCrawl(url);
+    if (currentTab === 'map')     await doMap(url);
+    if (currentTab === 'extract') await doExtract(url);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Go';
+  }
+}
+
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') go();
+});
+
+// ── SCRAPE ────────────────────────────────────────────────────────────────
+async function doScrape(url) {
+  showPanel('spin', 'Fetching…');
+  document.getElementById('resultTabs').innerHTML = '';
+  document.getElementById('resultContent').innerHTML = '';
+
+  const formats = ['markdown'];
+  if (document.getElementById('inclLinks').checked)  formats.push('links');
+
+  const body = {
+    url,
+    formats,
+    force_js:        document.getElementById('forceJs').checked,
+    include_raw_html: document.getElementById('inclHtml').checked,
+  };
+
+  let data;
+  try {
+    const r = await fetch('/v1/scrape', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    data = await r.json();
+  } catch(e) {
+    showPanel('err', 'Network error: ' + e.message); return;
+  }
+
+  if (!data.success) {
+    showPanel('err', data.error || 'Failed');
+    document.getElementById('resultTabs').innerHTML = '';
+    document.getElementById('resultContent').innerHTML = `<pre class="raw" style="color:var(--error)">${esc(data.detail || data.error || JSON.stringify(data))}</pre>`;
+    return;
+  }
+
+  const m = data.metadata || {};
+  const badge = `<span class="pill ${data.metadata?.js_rendered ? 'blue':'green'}">${data.metadata?.js_rendered ? 'JS rendered':'Static'}</span>`;
+  showPanel('ok', m.title || url, badge);
+
+  resultViews = [];
+  const tabs = [];
+
+  if (data.markdown) {
+    tabs.push('Markdown');
+    resultViews.push(`<div class="md-render">${marked.parse(data.markdown)}</div>`);
+  }
+  if (data.markdown) {
+    tabs.push('Raw text');
+    resultViews.push(`<pre class="raw">${esc(data.markdown)}</pre>`);
+  }
+  if (data.html) {
+    tabs.push('HTML');
+    resultViews.push(`<pre class="raw">${esc(data.html)}</pre>`);
+  }
+  if (data.links?.length) {
+    tabs.push(`Links (${data.links.length})`);
+    resultViews.push(`<div class="url-list">${data.links.map(l=>`<div class="url-item"><a href="${esc(l)}" target="_blank">${esc(l)}</a></div>`).join('')}</div>`);
+  }
+  if (m) {
+    tabs.push('Metadata');
+    resultViews.push(`<div class="meta-grid">
+      <span class="key">Title</span><span class="val">${esc(m.title||'—')}</span>
+      <span class="key">Description</span><span class="val">${esc(m.description||'—')}</span>
+      <span class="key">Words</span><span class="val">${m.word_count??'—'}</span>
+      <span class="key">Status</span><span class="val">${m.status_code||'—'}</span>
+      <span class="key">JS rendered</span><span class="val">${m.js_rendered?'Yes':'No'}</span>
+      <span class="key">Source URL</span><span class="val"><a href="${esc(m.source_url||'')}" target="_blank">${esc(m.source_url||'—')}</a></span>
+      ${m.og_image ? `<span class="key">OG image</span><span class="val"><a href="${esc(m.og_image)}" target="_blank">${esc(m.og_image)}</a></span>` : ''}
+    </div>`);
+  }
+
+  setTabs(tabs, 0);
+  switchResultTab(0);
+}
+
+// ── CRAWL ────────────────────────────────────────────────────────────────
+async function doCrawl(url) {
+  crawlPages = [];
+  showPanel('spin', 'Starting crawl…');
+  document.getElementById('cancelBtn').style.display = 'inline-flex';
+
+  const body = {
+    url,
+    max_depth:   parseInt(document.getElementById('crawlDepth').value) || 2,
+    limit:       parseInt(document.getElementById('crawlLimit').value) || 20,
+    same_origin: document.getElementById('sameOrigin').checked,
+    delay:       parseFloat(document.getElementById('crawlDelay').value) || 0.5,
+  };
+
+  let data;
+  try {
+    const r = await fetch('/v1/crawl', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    data = await r.json();
+  } catch(e) { showPanel('err', 'Network error'); return; }
+
+  if (!data.success) { showPanel('err', data.error || 'Failed'); return; }
+  crawlJobId = data.job_id;
+  renderCrawlProgress(0, body.limit, 'running', []);
+  startPoll();
+}
+
+function startPoll() {
+  stopPoll();
+  pollTimer = setInterval(pollCrawl, 1500);
+}
+function stopPoll() {
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+async function pollCrawl() {
+  if (!crawlJobId) return;
+  let data;
+  try {
+    const r = await fetch(`/v1/crawl/${crawlJobId}`);
+    data = await r.json();
+  } catch(e) { return; }
+
+  crawlPages = data.pages || [];
+  const limit = parseInt(document.getElementById('crawlLimit').value) || 20;
+  renderCrawlProgress(data.total, limit, data.status, crawlPages);
+
+  if (['completed','cancelled','failed'].includes(data.status)) {
+    stopPoll();
+    document.getElementById('cancelBtn').style.display = 'none';
+    crawlJobId = null;
+  }
+}
+
+function renderCrawlProgress(total, limit, status, pages) {
+  const statusMap = { running:'spin', completed:'ok', cancelled:'err', failed:'err', pending:'spin' };
+  const pct = Math.round((total / limit) * 100);
+  const badge = `<span class="pill ${status==='completed'?'green':status==='running'?'blue':'amber'}">${status}</span>`;
+  showPanel(statusMap[status]||'spin', `${total} page${total!==1?'s':''} crawled`, badge);
+
+  const progressHtml = `
+    <div style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-dim);margin-bottom:6px">
+        <span>${total} / ${limit} pages</span><span>${pct}%</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+    </div>`;
+
+  const pagesHtml = pages.length
+    ? pages.map(p => `
+      <div class="crawl-page">
+        <div class="cp-url">${esc(p.url)}</div>
+        ${p.title ? `<div class="cp-title">${esc(p.title)}</div>` : ''}
+        <div class="cp-preview">${esc((p.markdown||'').slice(0,160))}${(p.markdown||'').length>160?'…':''}</div>
+      </div>`).join('')
+    : `<div style="color:var(--text-dim);font-size:0.85rem">Waiting for first page…</div>`;
+
+  resultViews = [
+    progressHtml + `<div class="crawl-page" style="border:none">${pagesHtml}</div>`,
+    `<pre class="raw">${esc(JSON.stringify(pages, null, 2))}</pre>`,
+  ];
+  setTabs([`Pages (${total})`, 'JSON'], 0);
+  switchResultTab(0);
+}
+
+async function cancelCrawl() {
+  if (!crawlJobId) return;
+  await fetch(`/v1/crawl/${crawlJobId}`, { method:'DELETE' });
+  stopPoll();
+  document.getElementById('cancelBtn').style.display = 'none';
+}
+
+// ── MAP ──────────────────────────────────────────────────────────────────
+async function doMap(url) {
+  showPanel('spin', 'Discovering URLs…');
+  document.getElementById('resultTabs').innerHTML = '';
+  document.getElementById('resultContent').innerHTML = '';
+
+  const body = {
+    url,
+    limit:  parseInt(document.getElementById('mapLimit').value) || 5000,
+    search: document.getElementById('mapSearch').value.trim() || undefined,
+  };
+
+  let data;
+  try {
+    const r = await fetch('/v1/map', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    data = await r.json();
+  } catch(e) { showPanel('err', 'Network error'); return; }
+
+  if (!data.success) {
+    showPanel('err', data.detail || data.error || 'Failed');
+    document.getElementById('resultContent').innerHTML = `<pre class="raw" style="color:var(--error)">${esc(JSON.stringify(data,null,2))}</pre>`;
+    return;
+  }
+
+  const badge = `<span class="pill ${data.source==='sitemap'?'green':'blue'}">${data.source}</span>`;
+  showPanel('ok', `${data.total} URL${data.total!==1?'s':''} found`, badge);
+
+  const listHtml = `<div class="url-list">${data.links.map(l => `
+    <div class="url-item">
+      <a href="${esc(l.url)}" target="_blank">${esc(l.url)}</a>
+      ${l.lastmod ? `<span class="tag">${esc(l.lastmod)}</span>` : ''}
+      ${l.priority!=null ? `<span class="tag">p${l.priority}</span>` : ''}
+    </div>`).join('')}</div>`;
+
+  resultViews = [
+    listHtml,
+    data.links.map(l => l.url).join('\n'),
+    `<pre class="raw">${esc(JSON.stringify(data.links, null, 2))}</pre>`,
+  ];
+  setTabs([`URLs (${data.total})`, 'Plain text', 'JSON'], 0);
+  switchResultTab(0);
+
+  // plain text tab renders as pre
+  const origSwitch = switchResultTab;
+  window.switchResultTab = function(idx) {
+    document.querySelectorAll('.result-tab').forEach((el, i) => el.classList.toggle('active', i===idx));
+    const v = resultViews[idx] || '';
+    document.getElementById('resultContent').innerHTML = idx === 1
+      ? `<pre class="raw">${esc(v)}</pre>`
+      : v;
+  };
+}
+
+// ── EXTRACT ───────────────────────────────────────────────────────────────
+async function doExtract(url) {
+  const schema = getSchema();
+  const prompt = document.getElementById('extractPrompt').value.trim();
+  const model  = document.getElementById('extractModel').value.trim();
+
+  if (!schema && !prompt) {
+    alert('Add at least one schema field or a prompt.');
+    return;
+  }
+
+  showPanel('spin', 'Scraping then extracting…');
+  document.getElementById('resultTabs').innerHTML = '';
+  document.getElementById('resultContent').innerHTML = '';
+
+  const body = { url, schema, prompt: prompt||undefined, model: model||undefined };
+
+  let data;
+  try {
+    const r = await fetch('/v1/extract', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    data = await r.json();
+  } catch(e) { showPanel('err', 'Network error'); return; }
+
+  if (!data.success || data.error) {
+    showPanel('err', data.detail || data.error || 'Failed');
+    document.getElementById('resultContent').innerHTML = `<pre class="raw" style="color:var(--error)">${esc(data.detail||data.error||JSON.stringify(data))}</pre>`;
+    return;
+  }
+
+  showPanel('ok', `Extracted via ${data.model}`,
+    `<span class="pill green">${data.prompt_chars} chars sent</span>`);
+
+  const jsonStr = JSON.stringify(data.data, null, 2);
+
+  resultViews = [
+    `<pre class="raw">${syntaxHL(jsonStr)}</pre>`,
+    `<div class="meta-grid">
+      <span class="key">Model</span><span class="val">${esc(data.model)}</span>
+      <span class="key">Prompt chars</span><span class="val">${data.prompt_chars}</span>
+      <span class="key">Source URL</span><span class="val"><a href="${esc(data.url)}" target="_blank">${esc(data.url)}</a></span>
+    </div>`,
+  ];
+  setTabs(['Result', 'Info'], 0);
+  switchResultTab(0);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function syntaxHL(json) {
+  return esc(json).replace(
+    /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+    match => {
+      if (/^"/.test(match)) {
+        if (/:$/.test(match)) return `<span style="color:#79c0ff">${match}</span>`;
+        return `<span style="color:#a5d6ff">${match}</span>`;
+      }
+      if (/true|false/.test(match)) return `<span style="color:#ff7b72">${match}</span>`;
+      if (/null/.test(match)) return `<span style="color:#888">${match}</span>`;
+      return `<span style="color:#79c0ff">${match}</span>`;
+    }
+  );
+}
+
+// restore switchResultTab default (map overrides it)
+switchTab('scrape');
+</script>
+</body>
+</html>

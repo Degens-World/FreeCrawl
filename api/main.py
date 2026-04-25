@@ -2,6 +2,8 @@ import logging
 
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from api.auth import verify_api_key
 from api.routes import scrape, crawl, map as map_route, extract
@@ -51,6 +53,14 @@ app.include_router(
     tags=["extract"],
     dependencies=[Depends(verify_api_key)],
 )
+
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def ui():
+    return FileResponse("static/index.html")
 
 
 @app.get("/health", tags=["system"])
