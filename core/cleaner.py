@@ -37,6 +37,10 @@ def clean(html: str, base_url: str = "") -> CleanResult:
     for tag in soup(list(_STRIP_TAGS)):
         tag.decompose()
 
+    # Resolve relative URLs so markdown output has absolute image/link srcs
+    if base_url:
+        _absolutize_urls(soup, base_url)
+
     # Try readability-style main content extraction first
     content_html = _extract_main(soup)
 
@@ -94,6 +98,13 @@ def _extract_links(soup: BeautifulSoup, base_url: str) -> list[str]:
         if parsed.scheme in ("http", "https"):
             links.append(absolute)
     return list(dict.fromkeys(links))  # deduplicate preserving order
+
+
+def _absolutize_urls(soup: BeautifulSoup, base_url: str) -> None:
+    for tag in soup.find_all("img", src=True):
+        tag["src"] = urljoin(base_url, tag["src"])
+    for tag in soup.find_all("a", href=True):
+        tag["href"] = urljoin(base_url, tag["href"])
 
 
 def _extract_main(soup: BeautifulSoup) -> str:
