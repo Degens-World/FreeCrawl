@@ -392,6 +392,7 @@
     <label class="toggle">Limit <input type="number" id="crawlLimit" value="20" min="1" max="500" style="width:70px"></label>
     <label class="toggle"><input type="checkbox" id="sameOrigin" checked> Same origin only</label>
     <label class="toggle">Delay (s) <input type="number" id="crawlDelay" value="0.5" min="0" max="10" step="0.1" style="width:65px"></label>
+    <label class="toggle"><input type="checkbox" id="crawlForceJs"> Force JS (Playwright)</label>
     <div class="spacer"></div>
     <button id="cancelBtn" class="secondary danger" onclick="cancelCrawl()" style="display:none;padding:7px 14px;font-size:0.8rem">Cancel</button>
   </div>
@@ -628,6 +629,7 @@ async function doCrawl(url) {
     limit:       parseInt(document.getElementById('crawlLimit').value) || 20,
     same_origin: document.getElementById('sameOrigin').checked,
     delay:       parseFloat(document.getElementById('crawlDelay').value) || 0.5,
+    force_js:    document.getElementById('crawlForceJs').checked,
   };
 
   let data;

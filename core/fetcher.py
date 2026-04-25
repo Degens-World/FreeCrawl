@@ -37,10 +37,8 @@ async def fetch(url: str, force_js: bool = False, timeout: int | None = None) ->
         result = await _fetch_plain(url, t)
         if not force_js and not _needs_js(result.html):
             return result
-    except Exception as exc:
-        if not force_js:
-            return FetchResult(url=url, html="", status_code=0, js_rendered=False, error=str(exc))
-        result = None
+    except Exception:
+        pass  # plain fetch failed (403, bot challenge, etc.) — fall through to Playwright
 
     return await _fetch_playwright(url, t)
 
