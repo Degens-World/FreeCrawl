@@ -62,25 +62,24 @@ async def _fetch_plain(url: str, timeout: int) -> FetchResult:
 
 
 async def _fetch_playwright(url: str, timeout: int) -> FetchResult:
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=settings.playwright_headless)
-        try:
-            page = await browser.new_page(extra_http_headers=BROWSER_HEADERS)
-            await page.goto(url, wait_until="networkidle", timeout=timeout * 1000)
-            # Wait a beat for late-loading frameworks
-            await asyncio.sleep(0.5)
-            html = await page.content()
-            final_url = page.url
-            return FetchResult(
-                url=final_url,
-                html=html,
-                status_code=200,
-                js_rendered=True,
-            )
-        except Exception as exc:
-            return FetchResult(url=url, html="", status_code=0, js_rendered=True, error=str(exc))
-        finally:
-            await browser.close()
+    # Outer try catches browser-launch failures and cleanup errors.
+    try:
+        async with async_playwright() as pw:
+            browser = await pw.chromium.launch(headless=settings.playwright_headless)
+            try:
+                page = await browser.new_page(extra_http_headers=BROWSER_HEADERS)
+                # "load" is reliable; "networkidle" never fires on sites with WebSockets/polling.
+                await page.goto(url, wait_until="load", timeout=timeout * 1000)
+                await asyncio.sleep(1.0)  # let JS settle after initial load
+                html = await page.content()
+                final_url = page.url
+                return FetchResult(url=final_url, html=html, status_code=200, js_rendered=True)
+            except Exception as exc:
+                return FetchResult(url=url, html="", status_code=0, js_rendered=True, error=str(exc))
+            finally:
+                await browser.close()
+    except Exception as exc:
+        return FetchResult(url=url, html="", status_code=0, js_rendered=True, error=str(exc))
 
 
 def _needs_js(html: str) -> bool:

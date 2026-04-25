@@ -15,15 +15,20 @@ router = APIRouter()
 async def scrape(req: ScrapeRequest) -> ScrapeResponse:
     url = str(req.url)
 
-    fetch_result = await fetch(url, force_js=req.force_js, timeout=req.timeout)
+    try:
+        fetch_result = await fetch(url, force_js=req.force_js, timeout=req.timeout)
 
-    if fetch_result.error:
-        raise HTTPException(status_code=400, detail=fetch_result.error)
+        if fetch_result.error:
+            raise HTTPException(status_code=400, detail=fetch_result.error)
 
-    if not fetch_result.html:
-        raise HTTPException(status_code=400, detail="Empty response from target URL")
+        if not fetch_result.html:
+            raise HTTPException(status_code=400, detail="Empty response from target URL")
 
-    cleaned = clean(fetch_result.html, base_url=fetch_result.url)
+        cleaned = clean(fetch_result.html, base_url=fetch_result.url)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return ScrapeResponse(
         success=True,
